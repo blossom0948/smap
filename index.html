@@ -1,0 +1,2769 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>길기록 지도</title>
+  <link rel="preconnect" href="https://unpkg.com">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIINfQnW8VpLkpqCmxhjGZ8f+dgG1J7R+rs=" crossorigin="">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f4f5f7;
+      --panel: #ffffff;
+      --ink: #172033;
+      --muted: #6b7280;
+      --line: #dde2e8;
+      --soft: #eef2f6;
+      --brand: #186a5e;
+      --brand-dark: #0e4d45;
+      --blue: #2563eb;
+      --amber: #d97706;
+      --red: #dc2626;
+      --green: #16a34a;
+      --shadow: 0 14px 36px rgba(15, 23, 42, .12);
+      --radius: 8px;
+      font-family: "Inter", "Pretendard", "Noto Sans KR", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    body {
+      overflow: hidden;
+    }
+
+    button,
+    input,
+    select,
+    textarea {
+      font: inherit;
+    }
+
+    button {
+      border: 0;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: .54;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: minmax(320px, 392px) minmax(0, 1fr);
+      height: 100vh;
+      min-height: 680px;
+    }
+
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      background: var(--panel);
+      border-right: 1px solid var(--line);
+      box-shadow: 10px 0 28px rgba(15, 23, 42, .06);
+      z-index: 20;
+    }
+
+    .brand {
+      padding: 20px 22px 16px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .logo-wrap {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+    }
+
+    .logo {
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      flex: 0 0 auto;
+      border-radius: 8px;
+      color: #fff;
+      background: linear-gradient(135deg, #186a5e, #2f8f72);
+      box-shadow: 0 10px 24px rgba(24, 106, 94, .26);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 20px;
+      line-height: 1.15;
+      letter-spacing: 0;
+    }
+
+    .brand p {
+      margin: 5px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.35;
+    }
+
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 30px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+      background: #eefbf5;
+      color: var(--brand-dark);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .live-pill.idle {
+      background: #f2f4f7;
+      color: #64748b;
+    }
+
+    .pulse {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 0 4px rgba(22, 163, 74, .14);
+    }
+
+    .content {
+      overflow: auto;
+      padding: 18px 18px 22px;
+    }
+
+    .control-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 10px 13px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      color: #fff;
+      background: var(--brand);
+      font-weight: 800;
+      transition: transform .18s ease, box-shadow .18s ease, background .18s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 18px rgba(15, 23, 42, .14);
+    }
+
+    .btn.secondary {
+      color: var(--ink);
+      background: #fff;
+      border-color: var(--line);
+    }
+
+    .btn.warn {
+      background: var(--amber);
+    }
+
+    .btn.danger {
+      background: var(--red);
+    }
+
+    .btn.blue {
+      background: var(--blue);
+    }
+
+    .btn.full {
+      width: 100%;
+    }
+
+    .icon {
+      width: 18px;
+      height: 18px;
+      stroke: currentColor;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      fill: none;
+      flex: 0 0 auto;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 14px 0;
+    }
+
+    .stat {
+      min-width: 0;
+      padding: 13px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #fff;
+    }
+
+    .stat span {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 750;
+    }
+
+    .stat strong {
+      display: block;
+      margin-top: 6px;
+      font-size: 20px;
+      line-height: 1.1;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      padding: 4px;
+      margin: 12px 0;
+      border-radius: 8px;
+      background: var(--soft);
+    }
+
+    .tab {
+      min-height: 38px;
+      padding: 7px 6px;
+      border-radius: 6px;
+      color: #5b6472;
+      background: transparent;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .tab.active {
+      color: var(--ink);
+      background: #fff;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, .09);
+    }
+
+    .panel {
+      display: none;
+      animation: show .18s ease;
+    }
+
+    .panel.active {
+      display: block;
+    }
+
+    @keyframes show {
+      from {
+        opacity: 0;
+        transform: translateY(3px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .section {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+    }
+
+    .section:first-child {
+      border-top: 0;
+      padding-top: 0;
+    }
+
+    .section h2 {
+      margin: 0 0 10px;
+      font-size: 15px;
+      line-height: 1.25;
+    }
+
+    .field {
+      display: grid;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .field label {
+      color: #4b5563;
+      font-size: 12px;
+      font-weight: 850;
+    }
+
+    .field input,
+    .field select,
+    .field textarea {
+      width: 100%;
+      min-height: 40px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 9px 10px;
+      background: #fff;
+      color: var(--ink);
+      outline: none;
+    }
+
+    .field textarea {
+      min-height: 84px;
+      resize: vertical;
+    }
+
+    .field input:focus,
+    .field select:focus,
+    .field textarea:focus {
+      border-color: var(--brand);
+      box-shadow: 0 0 0 3px rgba(24, 106, 94, .12);
+    }
+
+    .mode-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .mode-option {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 46px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+    }
+
+    .mode-option span {
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .mode-option input {
+      accent-color: var(--brand);
+    }
+
+    .timeline {
+      display: grid;
+      gap: 9px;
+    }
+
+    .event {
+      display: grid;
+      grid-template-columns: 54px minmax(0, 1fr);
+      gap: 10px;
+      padding: 11px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+    }
+
+    .event time {
+      color: var(--brand-dark);
+      font-size: 13px;
+      font-weight: 900;
+    }
+
+    .event strong {
+      display: block;
+      margin-bottom: 3px;
+      font-size: 14px;
+    }
+
+    .event p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .place-list {
+      display: grid;
+      gap: 10px;
+    }
+
+    .place-card {
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+    }
+
+    .place-card header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .place-card h3 {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.25;
+    }
+
+    .place-card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 34px;
+      height: 26px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      color: var(--brand-dark);
+      background: #e9f7f1;
+      font-size: 12px;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+
+    .detail-empty,
+    .empty {
+      padding: 16px;
+      border: 1px dashed #c8d0da;
+      border-radius: 8px;
+      color: var(--muted);
+      background: #fafbfc;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .map-shell {
+      position: relative;
+      min-width: 0;
+      background: #cfd9de;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+      min-height: 100vh;
+    }
+
+    .tile-map {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      min-height: inherit;
+      overflow: hidden;
+      background: #d8e2e7;
+      cursor: grab;
+      user-select: none;
+      touch-action: none;
+    }
+
+    .tile-map.dragging {
+      cursor: grabbing;
+    }
+
+    .tile-pane,
+    .overlay-pane,
+    .marker-pane {
+      position: absolute;
+      inset: 0;
+    }
+
+    .tile-pane img {
+      position: absolute;
+      width: 256px;
+      height: 256px;
+      object-fit: cover;
+      background: #e6edf1;
+      pointer-events: none;
+    }
+
+    .overlay-pane {
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .route-svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
+    .route-polyline {
+      fill: none;
+      stroke: #186a5e;
+      stroke-width: 5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      filter: drop-shadow(0 2px 4px rgba(15, 23, 42, .2));
+    }
+
+    .map-marker {
+      position: absolute;
+      width: 28px;
+      height: 28px;
+      transform: translate(-50%, -100%);
+      border-radius: 50% 50% 50% 0;
+      border: 3px solid #fff;
+      background: #186a5e;
+      box-shadow: 0 7px 18px rgba(15, 23, 42, .28);
+      rotate: -45deg;
+      cursor: pointer;
+      pointer-events: auto;
+    }
+
+    .map-marker::after {
+      content: attr(data-count);
+      position: absolute;
+      inset: 4px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 900;
+      rotate: 45deg;
+    }
+
+    .map-marker.frequent {
+      width: 34px;
+      height: 34px;
+      background: #d97706;
+    }
+
+    .current-dot {
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      transform: translate(-50%, -50%);
+      border: 4px solid #fff;
+      border-radius: 50%;
+      background: #2563eb;
+      box-shadow: 0 0 0 10px rgba(37, 99, 235, .15), 0 7px 18px rgba(15, 23, 42, .28);
+      pointer-events: none;
+    }
+
+    .heat-dot {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      pointer-events: none;
+      mix-blend-mode: multiply;
+    }
+
+    .tile-attribution {
+      position: absolute;
+      left: 8px;
+      bottom: 4px;
+      padding: 3px 6px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, .86);
+      color: #475569;
+      font-size: 11px;
+      z-index: 2;
+      pointer-events: auto;
+    }
+
+    .tile-error {
+      position: absolute;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      max-width: min(440px, calc(100% - 32px));
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: rgba(17, 24, 39, .9);
+      color: #fff;
+      font-size: 12px;
+      line-height: 1.35;
+      z-index: 3;
+      display: none;
+    }
+
+    .tile-error.visible {
+      display: block;
+    }
+
+    .map-topbar {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      pointer-events: none;
+      z-index: 500;
+    }
+
+    .map-card {
+      max-width: min(440px, calc(100vw - 420px));
+      padding: 13px 14px;
+      border: 1px solid rgba(255, 255, 255, .78);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, .94);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(8px);
+      pointer-events: auto;
+    }
+
+    .map-card h2 {
+      margin: 0;
+      font-size: 17px;
+      line-height: 1.2;
+    }
+
+    .map-card p {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .map-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .map-action {
+      width: 42px;
+      height: 42px;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(221, 226, 232, .9);
+      border-radius: 8px;
+      color: var(--ink);
+      background: rgba(255, 255, 255, .96);
+      box-shadow: 0 10px 24px rgba(15, 23, 42, .12);
+    }
+
+    .map-action.active {
+      color: #fff;
+      background: var(--brand);
+      border-color: var(--brand);
+    }
+
+    .status-bar {
+      position: absolute;
+      right: 16px;
+      bottom: 16px;
+      width: min(380px, calc(100vw - 430px));
+      z-index: 500;
+      display: grid;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .toast {
+      padding: 12px 14px;
+      border-radius: 8px;
+      background: rgba(17, 24, 39, .92);
+      color: #fff;
+      box-shadow: var(--shadow);
+      font-size: 13px;
+      line-height: 1.45;
+      pointer-events: auto;
+    }
+
+    .privacy-note {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px;
+      border: 1px solid #cfe5dc;
+      border-radius: 8px;
+      background: #f0fbf6;
+      color: #0f4f46;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .privacy-note .icon {
+      margin-top: 1px;
+    }
+
+    .leaflet-popup-content-wrapper {
+      border-radius: 8px;
+    }
+
+    .popup-title {
+      margin: 0 0 4px;
+      font-weight: 900;
+    }
+
+    .popup-meta {
+      margin: 0;
+      color: #6b7280;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .fallback-map {
+      position: absolute;
+      inset: 0;
+      display: none;
+      overflow: hidden;
+      background:
+        linear-gradient(rgba(31, 66, 73, .05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(31, 66, 73, .05) 1px, transparent 1px),
+        radial-gradient(circle at 53% 44%, rgba(24, 106, 94, .22), transparent 27%),
+        #dce7ea;
+      background-size: 42px 42px, 42px 42px, 100% 100%, 100% 100%;
+      z-index: 1;
+    }
+
+    .fallback-map.active {
+      display: block;
+    }
+
+    .fallback-viewport {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      user-select: none;
+      touch-action: none;
+    }
+
+    .fallback-viewport.dragging {
+      cursor: grabbing;
+    }
+
+    .fallback-stage {
+      width: min(76vw, 760px);
+      max-width: calc(100% - 72px);
+      transform-origin: 50% 50%;
+      transition: transform .16s ease;
+    }
+
+    .fallback-stage svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      filter: drop-shadow(0 18px 34px rgba(15, 23, 42, .18));
+    }
+
+    .fallback-label {
+      font-size: 14px;
+      font-weight: 900;
+      fill: #334155;
+      paint-order: stroke;
+      stroke: rgba(255, 255, 255, .8);
+      stroke-width: 4px;
+      stroke-linejoin: round;
+    }
+
+    .fallback-route-line {
+      fill: none;
+      stroke: #186a5e;
+      stroke-width: 6;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .fallback-marker {
+      cursor: pointer;
+      filter: drop-shadow(0 4px 10px rgba(15, 23, 42, .24));
+    }
+
+    .fallback-attribution {
+      position: absolute;
+      left: 16px;
+      bottom: 12px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, .86);
+      color: #64748b;
+      font-size: 11px;
+      z-index: 2;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 22px;
+      background: rgba(15, 23, 42, .55);
+      z-index: 1000;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: min(520px, 100%);
+      padding: 22px;
+      border-radius: 8px;
+      background: #fff;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, .28);
+    }
+
+    .modal h2 {
+      margin: 0 0 8px;
+      font-size: 22px;
+      line-height: 1.2;
+    }
+
+    .modal p {
+      margin: 0 0 14px;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    .check-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fbfcfd;
+      color: #374151;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .check-row input {
+      margin-top: 2px;
+      accent-color: var(--brand);
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .switch {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      width: 48px;
+      height: 28px;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      inset: 0;
+      border-radius: 999px;
+      background: #cbd5e1;
+      transition: background .18s ease;
+    }
+
+    .slider::before {
+      content: "";
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      left: 3px;
+      top: 3px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform .18s ease;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, .2);
+    }
+
+    .switch input:checked + .slider {
+      background: var(--brand);
+    }
+
+    .switch input:checked + .slider::before {
+      transform: translateX(20px);
+    }
+
+    .cluster-small,
+    .cluster-medium,
+    .cluster-large {
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      color: white;
+      font-weight: 900;
+      border: 3px solid rgba(255, 255, 255, .82);
+      box-shadow: 0 7px 16px rgba(15, 23, 42, .25);
+    }
+
+    .cluster-small {
+      background: #186a5e;
+    }
+
+    .cluster-medium {
+      background: #d97706;
+    }
+
+    .cluster-large {
+      background: #dc2626;
+    }
+
+    @media (max-width: 980px) {
+      body {
+        overflow: auto;
+      }
+
+      .app {
+        grid-template-columns: 1fr;
+        min-height: 0;
+        height: auto;
+      }
+
+      .sidebar {
+        order: 2;
+        border-right: 0;
+        border-top: 1px solid var(--line);
+      }
+
+      .map-shell {
+        order: 1;
+        height: 58vh;
+        min-height: 430px;
+      }
+
+      #map {
+        min-height: 430px;
+      }
+
+      .map-card {
+        max-width: calc(100vw - 32px);
+      }
+
+      .status-bar {
+        width: calc(100vw - 32px);
+      }
+
+      .content {
+        max-height: none;
+      }
+    }
+
+    @media (max-width: 620px) {
+      .map-shell {
+        height: 52vh;
+        min-height: 380px;
+      }
+
+      #map {
+        min-height: 380px;
+      }
+
+      .map-topbar {
+        top: 10px;
+        left: 10px;
+        right: 10px;
+        display: grid;
+      }
+
+      .map-actions {
+        justify-content: flex-start;
+      }
+
+      .map-action {
+        width: 38px;
+        height: 38px;
+      }
+
+      .status-bar {
+        right: 10px;
+        bottom: 10px;
+        width: calc(100vw - 20px);
+      }
+
+      .brand {
+        padding: 16px;
+      }
+
+      .content {
+        padding: 14px;
+      }
+
+      .control-grid,
+      .stats {
+        grid-template-columns: 1fr;
+      }
+
+      .tabs {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .modal {
+        padding: 18px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <aside class="sidebar">
+      <section class="brand">
+        <div class="brand-row">
+          <div class="logo-wrap">
+            <div class="logo" aria-hidden="true">
+              <svg class="icon" viewBox="0 0 24 24">
+                <path d="M12 21s7-5.1 7-11a7 7 0 0 0-14 0c0 5.9 7 11 7 11Z"></path>
+                <circle cx="12" cy="10" r="2.6"></circle>
+              </svg>
+            </div>
+            <div>
+              <h1>길기록 지도</h1>
+              <p>동의 기반 개인 위치 다이어리</p>
+            </div>
+          </div>
+          <div id="recordStatus" class="live-pill idle"><span class="pulse"></span>대기</div>
+        </div>
+      </section>
+
+      <section class="content">
+        <div class="control-grid">
+          <button id="startBtn" class="btn">
+            <svg class="icon" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7V5Z"></path></svg>
+            기록 시작
+          </button>
+          <button id="pauseBtn" class="btn warn" disabled>
+            <svg class="icon" viewBox="0 0 24 24"><path d="M8 5v14"></path><path d="M16 5v14"></path></svg>
+            일시정지
+          </button>
+          <button id="stopBtn" class="btn secondary" disabled>
+            <svg class="icon" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10"></rect></svg>
+            종료
+          </button>
+          <button id="locateBtn" class="btn blue">
+            <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3"></path><path d="M12 19v3"></path><path d="M2 12h3"></path><path d="M19 12h3"></path></svg>
+            현재 위치
+          </button>
+        </div>
+
+        <div class="privacy-note">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"></path><path d="m9 12 2 2 4-5"></path></svg>
+          <span>위치 수집은 사용자가 직접 시작할 때만 동작합니다. 이 MVP는 서버 전송 없이 이 브라우저의 localStorage에만 기록합니다.</span>
+        </div>
+
+        <div class="stats">
+          <div class="stat">
+            <span>오늘 거리</span>
+            <strong id="distanceStat">0.0 km</strong>
+          </div>
+          <div class="stat">
+            <span>기록 지점</span>
+            <strong id="pointStat">0</strong>
+          </div>
+          <div class="stat">
+            <span>방문 장소</span>
+            <strong id="placeStat">0</strong>
+          </div>
+          <div class="stat">
+            <span>최근 업데이트</span>
+            <strong id="updateStat">없음</strong>
+          </div>
+        </div>
+
+        <nav class="tabs" aria-label="기능 탭">
+          <button class="tab active" data-tab="mapPanel">지도</button>
+          <button class="tab" data-tab="timelinePanel">타임라인</button>
+          <button class="tab" data-tab="placesPanel">장소</button>
+          <button class="tab" data-tab="settingsPanel">설정</button>
+        </nav>
+
+        <section id="mapPanel" class="panel active">
+          <div class="section">
+            <h2>지도 표시</h2>
+            <div class="mode-list">
+              <label class="mode-option"><span>오늘 경로</span><input type="radio" name="mapMode" value="today" checked></label>
+              <label class="mode-option"><span>전체 방문 장소</span><input type="radio" name="mapMode" value="places"></label>
+              <label class="mode-option"><span>클러스터</span><input type="radio" name="mapMode" value="cluster"></label>
+              <label class="mode-option"><span>히트맵</span><input type="radio" name="mapMode" value="heat"></label>
+            </div>
+          </div>
+          <div class="section">
+            <button id="demoBtn" class="btn secondary full">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M3 6h18"></path><path d="M3 12h18"></path><path d="M3 18h18"></path></svg>
+              서울 샘플 기록 불러오기
+            </button>
+          </div>
+        </section>
+
+        <section id="timelinePanel" class="panel">
+          <div class="section">
+            <div class="field">
+              <label for="dateFilter">날짜 선택</label>
+              <input id="dateFilter" type="date">
+            </div>
+            <div id="timelineList" class="timeline"></div>
+          </div>
+        </section>
+
+        <section id="placesPanel" class="panel">
+          <div class="section">
+            <h2>방문 장소 후보</h2>
+            <div id="placeList" class="place-list"></div>
+          </div>
+          <div class="section">
+            <h2>장소 상세</h2>
+            <div id="placeDetail" class="detail-empty">지도 마커나 장소 카드를 선택하면 상세 정보가 표시됩니다.</div>
+          </div>
+        </section>
+
+        <section id="settingsPanel" class="panel">
+          <div class="section">
+            <h2>수집 정책</h2>
+            <label class="mode-option">
+              <span>위치 기록 허용</span>
+              <span class="switch"><input id="privacyToggle" type="checkbox"><span class="slider"></span></span>
+            </label>
+            <div class="field" style="margin-top:12px">
+              <label for="intervalSelect">이동 중 저장 주기</label>
+              <select id="intervalSelect">
+                <option value="10000">10초</option>
+                <option value="20000" selected>20초</option>
+                <option value="30000">30초</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="distanceSelect">최소 이동 거리</label>
+              <select id="distanceSelect">
+                <option value="20">20m</option>
+                <option value="35" selected>35m</option>
+                <option value="50">50m</option>
+              </select>
+            </div>
+          </div>
+          <div class="section">
+            <h2>데이터</h2>
+            <div class="control-grid">
+              <button id="exportBtn" class="btn secondary">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 21h14"></path></svg>
+                JSON 내보내기
+              </button>
+              <button id="deleteBtn" class="btn danger">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="m19 6-1 14H6L5 6"></path></svg>
+                전체 삭제
+              </button>
+            </div>
+          </div>
+        </section>
+      </section>
+    </aside>
+
+    <section class="map-shell" aria-label="대한민국 위치 기록 지도">
+      <div id="map"></div>
+      <div id="fallbackMap" class="fallback-map" aria-hidden="true">
+        <div id="fallbackViewport" class="fallback-viewport">
+          <div id="fallbackStage" class="fallback-stage">
+            <svg id="fallbackSvg" viewBox="0 0 420 560" role="img" aria-label="대한민국 지도">
+              <defs>
+                <linearGradient id="koreaLand" x1="0" x2="1" y1="0" y2="1">
+                  <stop offset="0" stop-color="#fbfdfc"></stop>
+                  <stop offset="1" stop-color="#e8f4ee"></stop>
+                </linearGradient>
+              </defs>
+              <path d="M242 31c31 13 50 39 44 72 29 13 47 39 38 70 28 20 35 55 10 80 20 44 2 84-38 103 6 39-17 68-55 77-12 47-54 81-99 69-44-12-56-53-32-89-35-23-43-61-20-91-25-28-22-69 8-92-13-39 5-75 42-92-6-41 18-70 58-79 11-19 27-32 44-28Z" fill="url(#koreaLand)" stroke="#186a5e" stroke-width="7"></path>
+              <path d="M246 160c-7 30-15 57-26 84-13 32-13 62 5 87" fill="none" stroke="#9cb9b6" stroke-width="6" stroke-linecap="round"></path>
+              <path d="M174 206c38 11 71 12 99 1" fill="none" stroke="#c9d7d3" stroke-width="3" stroke-linecap="round"></path>
+              <path d="M146 287c38 12 87 13 128-2" fill="none" stroke="#c9d7d3" stroke-width="3" stroke-linecap="round"></path>
+              <path d="M165 370c28 15 60 19 93 8" fill="none" stroke="#c9d7d3" stroke-width="3" stroke-linecap="round"></path>
+              <ellipse cx="172" cy="520" rx="42" ry="21" fill="#fbfdfc" stroke="#186a5e" stroke-width="5"></ellipse>
+              <ellipse cx="332" cy="173" rx="15" ry="10" fill="#fbfdfc" stroke="#186a5e" stroke-width="4"></ellipse>
+              <text x="219" y="132" text-anchor="middle" class="fallback-label">서울</text>
+              <text x="230" y="252" text-anchor="middle" class="fallback-label">대전</text>
+              <text x="291" y="389" text-anchor="middle" class="fallback-label">부산</text>
+              <text x="172" y="526" text-anchor="middle" class="fallback-label">제주</text>
+              <g id="fallbackHeatLayer"></g>
+              <g id="fallbackRouteLayer"></g>
+              <g id="fallbackPlaceLayer"></g>
+              <g id="fallbackCurrentLayer"></g>
+            </svg>
+          </div>
+        </div>
+        <div class="fallback-attribution">내장 대한민국 지도 · 마우스휠/버튼으로 확대 축소</div>
+      </div>
+      <div class="map-topbar">
+        <div class="map-card">
+          <h2 id="mapTitle">대한민국 방문 기록</h2>
+          <p id="mapSubtitle">위치 권한을 허용하거나 샘플 기록을 불러오면 경로와 장소가 표시됩니다.</p>
+        </div>
+        <div class="map-actions" aria-label="지도 빠른 기능">
+          <button id="zoomInBtn" class="map-action" title="확대" aria-label="확대">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>
+          </button>
+          <button id="zoomOutBtn" class="map-action" title="축소" aria-label="축소">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M5 12h14"></path></svg>
+          </button>
+          <button id="fitBtn" class="map-action" title="경로 전체 보기" aria-label="경로 전체 보기">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M3 9V3h6"></path><path d="M21 9V3h-6"></path><path d="M3 15v6h6"></path><path d="M21 15v6h-6"></path></svg>
+          </button>
+          <button id="todayMapBtn" class="map-action active" title="오늘 경로" aria-label="오늘 경로">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M3 17c5-9 8 3 13-6 2-4 4-5 5-5"></path><path d="M14 6h7v7"></path></svg>
+          </button>
+          <button id="placesMapBtn" class="map-action" title="방문 장소" aria-label="방문 장소">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M12 21s6-5.2 6-10a6 6 0 0 0-12 0c0 4.8 6 10 6 10Z"></path><circle cx="12" cy="11" r="2"></circle></svg>
+          </button>
+          <button id="heatMapBtn" class="map-action" title="히트맵" aria-label="히트맵">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M8.5 14A4.5 4.5 0 0 0 13 18.5c2.8 0 5-2.2 5-5 0-4.5-5-7-5-11-3 2-6 5.4-6 9.5"></path><path d="M10 15.5c0 1.4 1.1 2.5 2.5 2.5"></path></svg>
+          </button>
+        </div>
+      </div>
+      <div class="status-bar">
+        <div id="toast" class="toast">MVP는 모바일 웹이 열려 있는 동안의 GPS 기록을 목표로 합니다.</div>
+      </div>
+    </section>
+  </main>
+
+  <div id="consentModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="consentTitle">
+    <div class="modal">
+      <h2 id="consentTitle">위치 기록을 시작하기 전 확인</h2>
+      <p>브라우저 위치 권한을 요청하고, 수집된 위치 포인트는 이 기기의 브라우저 저장소에만 보관됩니다. 앱이 닫히거나 백그라운드가 되면 추적이 안정적으로 지속되지 않을 수 있습니다.</p>
+      <label class="check-row">
+        <input id="consentCheck" type="checkbox">
+        <span>내 위치를 개인 기록 목적으로 수집하는 데 동의하며, 언제든 기록을 중지하거나 데이터를 삭제할 수 있음을 확인했습니다.</span>
+      </label>
+      <div class="modal-actions">
+        <button id="cancelConsentBtn" class="btn secondary">취소</button>
+        <button id="confirmConsentBtn" class="btn" disabled>동의하고 시작</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjGwZyM4J1GQIVJxq8P2K6QST22o8Q=" crossorigin=""></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  <script>
+    const STORAGE_KEY = "gps-korea-map-mvp-v1";
+    const DEFAULT_CENTER = [36.55, 127.85];
+    const TILE_URL = "https://cartodb-basemaps-a.global.ssl.fastly.net/light_all/{z}/{x}/{y}.png";
+    const today = new Date().toISOString().slice(0, 10);
+
+    const els = {
+      map: document.getElementById("map"),
+      fallbackMap: document.getElementById("fallbackMap"),
+      fallbackViewport: document.getElementById("fallbackViewport"),
+      fallbackStage: document.getElementById("fallbackStage"),
+      fallbackRouteLayer: document.getElementById("fallbackRouteLayer"),
+      fallbackPlaceLayer: document.getElementById("fallbackPlaceLayer"),
+      fallbackHeatLayer: document.getElementById("fallbackHeatLayer"),
+      fallbackCurrentLayer: document.getElementById("fallbackCurrentLayer"),
+      startBtn: document.getElementById("startBtn"),
+      pauseBtn: document.getElementById("pauseBtn"),
+      stopBtn: document.getElementById("stopBtn"),
+      locateBtn: document.getElementById("locateBtn"),
+      zoomInBtn: document.getElementById("zoomInBtn"),
+      zoomOutBtn: document.getElementById("zoomOutBtn"),
+      fitBtn: document.getElementById("fitBtn"),
+      todayMapBtn: document.getElementById("todayMapBtn"),
+      placesMapBtn: document.getElementById("placesMapBtn"),
+      heatMapBtn: document.getElementById("heatMapBtn"),
+      demoBtn: document.getElementById("demoBtn"),
+      toast: document.getElementById("toast"),
+      recordStatus: document.getElementById("recordStatus"),
+      distanceStat: document.getElementById("distanceStat"),
+      pointStat: document.getElementById("pointStat"),
+      placeStat: document.getElementById("placeStat"),
+      updateStat: document.getElementById("updateStat"),
+      dateFilter: document.getElementById("dateFilter"),
+      timelineList: document.getElementById("timelineList"),
+      placeList: document.getElementById("placeList"),
+      placeDetail: document.getElementById("placeDetail"),
+      privacyToggle: document.getElementById("privacyToggle"),
+      intervalSelect: document.getElementById("intervalSelect"),
+      distanceSelect: document.getElementById("distanceSelect"),
+      exportBtn: document.getElementById("exportBtn"),
+      deleteBtn: document.getElementById("deleteBtn"),
+      consentModal: document.getElementById("consentModal"),
+      consentCheck: document.getElementById("consentCheck"),
+      confirmConsentBtn: document.getElementById("confirmConsentBtn"),
+      cancelConsentBtn: document.getElementById("cancelConsentBtn"),
+      mapTitle: document.getElementById("mapTitle"),
+      mapSubtitle: document.getElementById("mapSubtitle")
+    };
+
+    const state = loadState();
+    let map;
+    let currentMarker;
+    let accuracyCircle;
+    let routeLayer;
+    let placeLayer;
+    let clusterLayer;
+    let heatLayer;
+    let watchId = null;
+    let recording = false;
+    let selectedPlaceId = null;
+    let livePoint = null;
+    let lastLocationMessage = "";
+    let mapReady = false;
+    let mapEngine = "none";
+    let fallbackActive = false;
+    const slippyMap = {
+      zoom: 7,
+      center: { latitude: DEFAULT_CENTER[0], longitude: DEFAULT_CENTER[1] },
+      minZoom: 5,
+      maxZoom: 18,
+      dragging: false,
+      startX: 0,
+      startY: 0,
+      startCenter: null,
+      tileErrors: 0,
+      root: null,
+      tilePane: null,
+      overlayPane: null,
+      markerPane: null,
+      errorEl: null
+    };
+    const fallbackView = {
+      scale: 1,
+      panX: 0,
+      panY: 0,
+      dragging: false,
+      startX: 0,
+      startY: 0,
+      originX: 0,
+      originY: 0
+    };
+
+    init();
+
+    function init() {
+      els.dateFilter.value = today;
+      els.privacyToggle.checked = Boolean(state.consent);
+      els.intervalSelect.value = String(state.settings.intervalMs);
+      els.distanceSelect.value = String(state.settings.minDistanceM);
+      initFallbackMap();
+      initMap();
+      bindEvents();
+      renderAll();
+      if (!mapReady) {
+        activateFallback("외부 지도 라이브러리를 불러오지 못해 내장 대한민국 지도로 표시합니다.");
+      }
+    }
+
+    function loadState() {
+      const fallback = {
+        consent: false,
+        points: [],
+        places: [],
+        settings: {
+          intervalMs: 20000,
+          minDistanceM: 35
+        }
+      };
+
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? { ...fallback, ...JSON.parse(raw) } : fallback;
+      } catch {
+        return fallback;
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function initFallbackMap() {
+      applyFallbackTransform();
+
+      els.fallbackViewport.addEventListener("wheel", (event) => {
+        event.preventDefault();
+        event.deltaY < 0 ? zoomFallback(1.18) : zoomFallback(.84);
+      }, { passive: false });
+
+      els.fallbackViewport.addEventListener("pointerdown", (event) => {
+        fallbackView.dragging = true;
+        fallbackView.startX = event.clientX;
+        fallbackView.startY = event.clientY;
+        fallbackView.originX = fallbackView.panX;
+        fallbackView.originY = fallbackView.panY;
+        els.fallbackViewport.classList.add("dragging");
+        els.fallbackViewport.setPointerCapture(event.pointerId);
+      });
+
+      els.fallbackViewport.addEventListener("pointermove", (event) => {
+        if (!fallbackView.dragging) return;
+        fallbackView.panX = fallbackView.originX + event.clientX - fallbackView.startX;
+        fallbackView.panY = fallbackView.originY + event.clientY - fallbackView.startY;
+        applyFallbackTransform();
+      });
+
+      els.fallbackViewport.addEventListener("pointerup", (event) => {
+        fallbackView.dragging = false;
+        els.fallbackViewport.classList.remove("dragging");
+        els.fallbackViewport.releasePointerCapture(event.pointerId);
+      });
+
+      els.fallbackViewport.addEventListener("pointerleave", () => {
+        fallbackView.dragging = false;
+        els.fallbackViewport.classList.remove("dragging");
+      });
+    }
+
+    function initMap() {
+      if (!window.L) {
+        initSlippyMap();
+        return;
+      }
+      mapEngine = "leaflet";
+      mapReady = true;
+      map = L.map("map", {
+        zoomControl: false,
+        attributionControl: true
+      }).setView(DEFAULT_CENTER, 7);
+
+      L.control.zoom({ position: "bottomleft" }).addTo(map);
+      const tileLayer = L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "&copy; OpenStreetMap contributors &copy; CARTO"
+      }).addTo(map);
+      let tileErrors = 0;
+      tileLayer.on("tileerror", () => {
+        tileErrors += 1;
+        if (tileErrors >= 4) {
+          toast("회색 지도 타일 연결이 불안정합니다. 네트워크를 확인해 주세요.");
+        }
+      });
+      tileLayer.on("load", () => {
+        if (!fallbackActive) hideFallback();
+      });
+
+      routeLayer = L.layerGroup().addTo(map);
+      placeLayer = L.layerGroup().addTo(map);
+      heatLayer = L.layerGroup().addTo(map);
+      clusterLayer = window.L.markerClusterGroup ? L.markerClusterGroup({
+        showCoverageOnHover: false,
+        maxClusterRadius: 46,
+        iconCreateFunction(cluster) {
+          const count = cluster.getChildCount();
+          const size = count >= 100 ? 56 : count >= 10 ? 48 : 40;
+          const name = count >= 100 ? "cluster-large" : count >= 10 ? "cluster-medium" : "cluster-small";
+          return L.divIcon({
+            html: `<div class="${name}" style="width:${size}px;height:${size}px">${count}</div>`,
+            className: "",
+            iconSize: [size, size]
+          });
+        }
+      }).addTo(map) : L.layerGroup().addTo(map);
+    }
+
+    function initSlippyMap() {
+      mapEngine = "slippy";
+      mapReady = true;
+      fallbackActive = false;
+      els.fallbackMap.classList.remove("active");
+      els.map.innerHTML = `
+        <div id="tileMap" class="tile-map">
+          <div id="tilePane" class="tile-pane"></div>
+          <div id="overlayPane" class="overlay-pane"></div>
+          <div id="markerPane" class="marker-pane"></div>
+          <div class="tile-attribution">© OpenStreetMap contributors © CARTO</div>
+          <div id="tileError" class="tile-error">회색 지도 타일을 불러오지 못했습니다. 인터넷 연결이 필요합니다.</div>
+        </div>
+      `;
+      slippyMap.root = document.getElementById("tileMap");
+      slippyMap.tilePane = document.getElementById("tilePane");
+      slippyMap.overlayPane = document.getElementById("overlayPane");
+      slippyMap.markerPane = document.getElementById("markerPane");
+      slippyMap.errorEl = document.getElementById("tileError");
+
+      slippyMap.root.addEventListener("wheel", (event) => {
+        event.preventDefault();
+        zoomSlippy(event.deltaY < 0 ? 1 : -1);
+      }, { passive: false });
+
+      slippyMap.root.addEventListener("pointerdown", (event) => {
+        slippyMap.dragging = true;
+        slippyMap.startX = event.clientX;
+        slippyMap.startY = event.clientY;
+        slippyMap.startCenter = { ...slippyMap.center };
+        slippyMap.root.classList.add("dragging");
+        slippyMap.root.setPointerCapture(event.pointerId);
+      });
+
+      slippyMap.root.addEventListener("pointermove", (event) => {
+        if (!slippyMap.dragging) return;
+        const startCenterPixel = latLngToWorldPixel(slippyMap.startCenter, slippyMap.zoom);
+        const movedCenter = {
+          x: startCenterPixel.x - (event.clientX - slippyMap.startX),
+          y: startCenterPixel.y - (event.clientY - slippyMap.startY)
+        };
+        slippyMap.center = worldPixelToLatLng(movedCenter, slippyMap.zoom);
+        renderSlippyMap();
+      });
+
+      slippyMap.root.addEventListener("pointerup", (event) => {
+        slippyMap.dragging = false;
+        slippyMap.root.classList.remove("dragging");
+        slippyMap.root.releasePointerCapture(event.pointerId);
+      });
+
+      slippyMap.root.addEventListener("pointerleave", () => {
+        slippyMap.dragging = false;
+        slippyMap.root.classList.remove("dragging");
+      });
+
+      renderSlippyMap();
+    }
+
+    function bindEvents() {
+      els.startBtn.addEventListener("click", () => {
+        if (!state.consent) {
+          openConsent();
+          return;
+        }
+        startRecording();
+      });
+
+      els.pauseBtn.addEventListener("click", pauseRecording);
+      els.stopBtn.addEventListener("click", stopRecording);
+      els.locateBtn.addEventListener("click", locateOnce);
+      els.zoomInBtn.addEventListener("click", () => zoomMap(1));
+      els.zoomOutBtn.addEventListener("click", () => zoomMap(-1));
+      els.fitBtn.addEventListener("click", fitToData);
+      els.demoBtn.addEventListener("click", seedDemoData);
+      els.exportBtn.addEventListener("click", exportData);
+      els.deleteBtn.addEventListener("click", deleteAllData);
+
+      els.todayMapBtn.addEventListener("click", () => setMapMode("today"));
+      els.placesMapBtn.addEventListener("click", () => setMapMode("places"));
+      els.heatMapBtn.addEventListener("click", () => setMapMode("heat"));
+
+      document.querySelectorAll("[name='mapMode']").forEach((input) => {
+        input.addEventListener("change", () => setMapMode(input.value));
+      });
+
+      document.querySelectorAll(".tab").forEach((tab) => {
+        tab.addEventListener("click", () => {
+          document.querySelectorAll(".tab").forEach((item) => item.classList.remove("active"));
+          document.querySelectorAll(".panel").forEach((item) => item.classList.remove("active"));
+          tab.classList.add("active");
+          document.getElementById(tab.dataset.tab).classList.add("active");
+        });
+      });
+
+      els.dateFilter.addEventListener("change", renderAll);
+      els.privacyToggle.addEventListener("change", () => {
+        state.consent = els.privacyToggle.checked;
+        if (!state.consent) stopRecording();
+        saveState();
+        toast(state.consent ? "위치 기록 허용 상태입니다." : "위치 기록 허용이 꺼졌습니다.");
+      });
+
+      els.intervalSelect.addEventListener("change", () => {
+        state.settings.intervalMs = Number(els.intervalSelect.value);
+        saveState();
+      });
+
+      els.distanceSelect.addEventListener("change", () => {
+        state.settings.minDistanceM = Number(els.distanceSelect.value);
+        saveState();
+      });
+
+      els.consentCheck.addEventListener("change", () => {
+        els.confirmConsentBtn.disabled = !els.consentCheck.checked;
+      });
+      els.cancelConsentBtn.addEventListener("click", closeConsent);
+      els.confirmConsentBtn.addEventListener("click", () => {
+        state.consent = true;
+        els.privacyToggle.checked = true;
+        saveState();
+        closeConsent();
+        startRecording();
+      });
+    }
+
+    function openConsent() {
+      els.consentModal.classList.add("open");
+      els.consentCheck.focus();
+    }
+
+    function closeConsent() {
+      els.consentModal.classList.remove("open");
+      els.consentCheck.checked = false;
+      els.confirmConsentBtn.disabled = true;
+    }
+
+    async function startRecording() {
+      if (!navigator.geolocation) {
+        toast("이 브라우저는 위치 API를 지원하지 않습니다.");
+        return;
+      }
+
+      if (!window.isSecureContext) {
+        toast("위치 권한은 HTTPS 또는 localhost에서 안정적으로 동작합니다.");
+      }
+
+      const permission = await readGeoPermission();
+      if (permission === "denied") {
+        state.consent = false;
+        els.privacyToggle.checked = false;
+        saveState();
+        setRecordingUi("idle");
+        showLocationMessage("브라우저 위치 권한이 차단되어 있습니다. 주소창의 사이트 설정에서 위치 권한을 허용한 뒤 다시 시작하세요.");
+        return;
+      }
+
+      recording = true;
+      setRecordingUi("recording");
+      showLocationMessage("브라우저 위치 권한을 요청합니다. 허용을 눌러야 현재 위치와 기록이 표시됩니다.");
+
+      navigator.geolocation.getCurrentPosition((position) => {
+        const point = pointFromPosition(position);
+        addLocationPoint(point, true);
+        centerMapOnPoint(point, 16);
+        showLocationMessage("현재 위치를 저장하고 기록을 시작했습니다.");
+      }, handleGeoError, {
+        enableHighAccuracy: true,
+        maximumAge: 0,
+        timeout: 15000
+      });
+
+      watchId = navigator.geolocation.watchPosition(handlePosition, handleGeoError, {
+        enableHighAccuracy: true,
+        maximumAge: 0,
+        timeout: 15000
+      });
+    }
+
+    async function readGeoPermission() {
+      if (!navigator.permissions || !navigator.permissions.query) return "unknown";
+      try {
+        const status = await navigator.permissions.query({ name: "geolocation" });
+        return status.state;
+      } catch {
+        return "unknown";
+      }
+    }
+
+    function pauseRecording(message) {
+      if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+      }
+      recording = false;
+      setRecordingUi("paused");
+      if (message) {
+        showLocationMessage(message);
+      } else {
+        toast("위치 기록을 일시정지했습니다.");
+      }
+    }
+
+    function stopRecording() {
+      if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+      }
+      recording = false;
+      setRecordingUi("idle");
+      toast("위치 기록을 종료했습니다.");
+    }
+
+    function locateOnce() {
+      if (!navigator.geolocation) {
+        toast("이 브라우저는 위치 API를 지원하지 않습니다.");
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition((position) => {
+        const point = pointFromPosition(position);
+        livePoint = point;
+        updateCurrentMarker(point);
+        centerMapOnPoint(point, 16);
+        showLocationMessage("현재 위치를 지도에 표시했습니다.");
+      }, handleGeoError, {
+        enableHighAccuracy: true,
+        timeout: 12000
+      });
+    }
+
+    function handlePosition(position) {
+      const point = pointFromPosition(position);
+      addLocationPoint(point, false);
+    }
+
+    function addLocationPoint(point, forceSave) {
+      livePoint = point;
+      const previous = state.points[state.points.length - 1];
+      const minDistance = Number(state.settings.minDistanceM);
+      const moved = previous ? distanceBetween(previous, point) : Infinity;
+
+      if (forceSave || !previous || moved >= minDistance || Date.now() - new Date(previous.recorded_at).getTime() >= Number(state.settings.intervalMs)) {
+        state.points.push(point);
+        detectPlaces();
+        saveState();
+        renderAll();
+        updateCurrentMarker(point);
+        toast(`위치 저장: ${formatTime(point.recorded_at)} · 정확도 ${Math.round(point.accuracy || 0)}m`);
+      } else {
+        updateCurrentMarker(point);
+      }
+    }
+
+    function centerMapOnPoint(point, zoom) {
+      if (mapEngine === "slippy") {
+        slippyMap.center = { latitude: point.latitude, longitude: point.longitude };
+        slippyMap.zoom = Math.max(slippyMap.zoom, zoom);
+        renderSlippyMap();
+        return;
+      }
+
+      if (fallbackActive || !mapReady) {
+        renderFallbackMap();
+        return;
+      }
+
+      if (map) map.setView([point.latitude, point.longitude], zoom);
+    }
+
+    function handleGeoError(error) {
+      const messages = {
+        1: "위치 권한이 거부되었습니다.",
+        2: "현재 위치를 확인할 수 없습니다. GPS나 브라우저 위치 권한을 확인해 주세요.",
+        3: "위치 요청 시간이 초과되었습니다. 기록은 유지되며 다음 위치 업데이트를 기다립니다."
+      };
+      const message = error.code === 1
+        ? "브라우저 위치 권한이 거부되었습니다. 주소창의 사이트 설정에서 위치 권한을 허용한 뒤 다시 눌러주세요."
+        : (messages[error.code] || "위치 정보를 가져오지 못했습니다.");
+      showLocationMessage(message);
+      if (recording && error.code === 1) {
+        state.consent = false;
+        els.privacyToggle.checked = false;
+        saveState();
+        pauseRecording(message);
+      }
+    }
+
+    function pointFromPosition(position) {
+      const coords = position.coords;
+      return {
+        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+        user_id: "local-user",
+        latitude: coords.latitude,
+        longitude: coords.longitude,
+        accuracy: coords.accuracy,
+        altitude: coords.altitude,
+        speed: coords.speed,
+        heading: coords.heading,
+        recorded_at: new Date(position.timestamp || Date.now()).toISOString(),
+        source: "browser-geolocation",
+        created_at: new Date().toISOString()
+      };
+    }
+
+    function renderAll() {
+      renderStats();
+      renderMap();
+      renderTimeline();
+      renderPlaces();
+    }
+
+    function renderStats() {
+      const datePoints = pointsForDate(els.dateFilter.value);
+      els.distanceStat.textContent = `${(calculateDistance(datePoints) / 1000).toFixed(1)} km`;
+      els.pointStat.textContent = state.points.length.toLocaleString("ko-KR");
+      els.placeStat.textContent = state.places.length.toLocaleString("ko-KR");
+      const latest = state.points[state.points.length - 1];
+      els.updateStat.textContent = latest ? formatTime(latest.recorded_at) : "없음";
+      els.mapSubtitle.textContent = lastLocationMessage || (latest
+        ? `${els.dateFilter.value} 기준 ${datePoints.length}개 포인트와 ${state.places.length}개 장소 후보`
+        : "위치 권한을 허용하거나 샘플 기록을 불러오면 경로와 장소가 표시됩니다.");
+    }
+
+    function renderMap() {
+      if (mapEngine === "slippy") {
+        renderSlippyMap();
+        return;
+      }
+
+      if (fallbackActive || !mapReady) {
+        renderFallbackMap();
+        if (!mapReady || fallbackActive) return;
+      }
+
+      const mode = selectedMapMode();
+      const datePoints = pointsForDate(els.dateFilter.value);
+      routeLayer.clearLayers();
+      placeLayer.clearLayers();
+      heatLayer.clearLayers();
+      clusterLayer.clearLayers();
+
+      if (mode === "today" || mode === "places" || mode === "cluster") {
+        drawRoute(datePoints);
+      }
+
+      if (mode === "places") {
+        drawPlaceMarkers(placeLayer);
+      } else if (mode === "cluster") {
+        drawPlaceMarkers(clusterLayer);
+      } else if (mode === "heat") {
+        drawHeat();
+      } else {
+        drawDatePlaceMarkers(datePoints, placeLayer);
+      }
+
+      const latest = state.points[state.points.length - 1];
+      if (latest) updateCurrentMarker(latest);
+    }
+
+    function drawRoute(points) {
+      if (points.length < 2) return;
+      const latLngs = points.map((point) => [point.latitude, point.longitude]);
+      L.polyline(latLngs, {
+        color: "#186a5e",
+        weight: 5,
+        opacity: .86,
+        lineCap: "round",
+        lineJoin: "round"
+      }).addTo(routeLayer);
+
+      L.circleMarker(latLngs[0], {
+        radius: 7,
+        color: "#ffffff",
+        weight: 2,
+        fillColor: "#16a34a",
+        fillOpacity: 1
+      }).bindPopup("<p class='popup-title'>시작 지점</p>").addTo(routeLayer);
+
+      L.circleMarker(latLngs[latLngs.length - 1], {
+        radius: 7,
+        color: "#ffffff",
+        weight: 2,
+        fillColor: "#dc2626",
+        fillOpacity: 1
+      }).bindPopup("<p class='popup-title'>마지막 지점</p>").addTo(routeLayer);
+    }
+
+    function drawPlaceMarkers(layer) {
+      state.places.forEach((place) => {
+        makePlaceMarker(place).addTo(layer);
+      });
+    }
+
+    function drawDatePlaceMarkers(points, layer) {
+      const ids = new Set(points.map((point) => point.place_id).filter(Boolean));
+      state.places.filter((place) => ids.has(place.id)).forEach((place) => {
+        makePlaceMarker(place).addTo(layer);
+      });
+    }
+
+    function drawHeat() {
+      state.places.forEach((place) => {
+        const radius = Math.min(52, 16 + place.visit_count * 4);
+        L.circle([place.latitude, place.longitude], {
+          radius: radius * 20,
+          stroke: false,
+          fillColor: place.visit_count >= 5 ? "#dc2626" : place.visit_count >= 3 ? "#d97706" : "#186a5e",
+          fillOpacity: Math.min(.48, .15 + place.visit_count * .05)
+        }).addTo(heatLayer);
+      });
+    }
+
+    function makePlaceMarker(place) {
+      const marker = L.marker([place.latitude, place.longitude], {
+        title: place.name
+      });
+      marker.bindPopup(`
+        <p class="popup-title">${escapeHtml(place.name)}</p>
+        <p class="popup-meta">${escapeHtml(place.address)}<br>${place.visit_count}회 방문 · ${place.total_stay_minutes}분 체류</p>
+      `);
+      marker.on("click", () => selectPlace(place.id));
+      return marker;
+    }
+
+    function renderSlippyMap() {
+      if (!slippyMap.root) return;
+      const rect = slippyMap.root.getBoundingClientRect();
+      const width = Math.max(320, rect.width || els.map.clientWidth || 900);
+      const height = Math.max(320, rect.height || els.map.clientHeight || 700);
+      const zoom = slippyMap.zoom;
+      const tileSize = 256;
+      const tilesPerSide = 2 ** zoom;
+      const centerPixel = latLngToWorldPixel(slippyMap.center, zoom);
+      const topLeft = {
+        x: centerPixel.x - width / 2,
+        y: centerPixel.y - height / 2
+      };
+      const minTileX = Math.floor(topLeft.x / tileSize) - 1;
+      const maxTileX = Math.floor((topLeft.x + width) / tileSize) + 1;
+      const minTileY = Math.max(0, Math.floor(topLeft.y / tileSize) - 1);
+      const maxTileY = Math.min(tilesPerSide - 1, Math.floor((topLeft.y + height) / tileSize) + 1);
+
+      slippyMap.tilePane.innerHTML = "";
+      for (let tileX = minTileX; tileX <= maxTileX; tileX += 1) {
+        for (let tileY = minTileY; tileY <= maxTileY; tileY += 1) {
+          const wrappedX = ((tileX % tilesPerSide) + tilesPerSide) % tilesPerSide;
+          const img = document.createElement("img");
+          img.alt = "";
+          img.draggable = false;
+          img.decoding = "async";
+          img.referrerPolicy = "no-referrer";
+          img.src = tileUrl(zoom, wrappedX, tileY);
+          img.style.left = `${Math.round(tileX * tileSize - topLeft.x)}px`;
+          img.style.top = `${Math.round(tileY * tileSize - topLeft.y)}px`;
+          img.addEventListener("load", () => {
+            slippyMap.errorEl.classList.remove("visible");
+          }, { once: true });
+          img.addEventListener("error", () => {
+            slippyMap.tileErrors += 1;
+            if (slippyMap.tileErrors > 3) slippyMap.errorEl.classList.add("visible");
+          }, { once: true });
+          slippyMap.tilePane.appendChild(img);
+        }
+      }
+
+      renderSlippyOverlays(width, height);
+    }
+
+    function renderSlippyOverlays(width, height) {
+      const mode = selectedMapMode();
+      const datePoints = pointsForDate(els.dateFilter.value);
+      const routePoints = datePoints.map(slippyProjectToScreen);
+      const routeAttr = routePoints.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(" ");
+      const start = routePoints[0];
+      const end = routePoints[routePoints.length - 1];
+
+      slippyMap.overlayPane.innerHTML = `
+        <svg class="route-svg" viewBox="0 0 ${width} ${height}" aria-hidden="true">
+          ${routePoints.length > 1 && (mode === "today" || mode === "places" || mode === "cluster") ? `<polyline class="route-polyline" points="${routeAttr}"></polyline>` : ""}
+          ${start && (mode === "today" || mode === "places" || mode === "cluster") ? `<circle cx="${start.x}" cy="${start.y}" r="7" fill="#16a34a" stroke="#fff" stroke-width="3"></circle>` : ""}
+          ${end && (mode === "today" || mode === "places" || mode === "cluster") ? `<circle cx="${end.x}" cy="${end.y}" r="7" fill="#dc2626" stroke="#fff" stroke-width="3"></circle>` : ""}
+        </svg>
+      `;
+
+      slippyMap.markerPane.innerHTML = "";
+      if (mode === "heat") {
+        state.places.forEach((place) => {
+          const point = slippyProjectToScreen(place);
+          const dot = document.createElement("div");
+          const size = Math.min(92, 34 + place.visit_count * 10);
+          dot.className = "heat-dot";
+          dot.style.left = `${point.x}px`;
+          dot.style.top = `${point.y}px`;
+          dot.style.width = `${size}px`;
+          dot.style.height = `${size}px`;
+          dot.style.background = place.visit_count >= 5 ? "rgba(220,38,38,.38)" : place.visit_count >= 3 ? "rgba(217,119,6,.36)" : "rgba(24,106,94,.3)";
+          slippyMap.markerPane.appendChild(dot);
+        });
+      } else {
+        const datePlaceIds = new Set(datePoints.map((point) => point.place_id).filter(Boolean));
+        const places = mode === "today" ? state.places.filter((place) => datePlaceIds.has(place.id)) : state.places;
+        places.forEach((place) => {
+          const point = slippyProjectToScreen(place);
+          const marker = document.createElement("button");
+          marker.type = "button";
+          marker.className = `map-marker${place.visit_count >= 3 ? " frequent" : ""}`;
+          marker.dataset.count = String(place.visit_count);
+          marker.title = `${place.name} · ${place.visit_count}회`;
+          marker.style.left = `${point.x}px`;
+          marker.style.top = `${point.y}px`;
+          marker.addEventListener("click", () => selectPlace(place.id));
+          slippyMap.markerPane.appendChild(marker);
+        });
+      }
+
+      const latest = livePoint || state.points[state.points.length - 1];
+      if (latest) {
+        const point = slippyProjectToScreen(latest);
+        const current = document.createElement("div");
+        current.className = "current-dot";
+        current.style.left = `${point.x}px`;
+        current.style.top = `${point.y}px`;
+        slippyMap.markerPane.appendChild(current);
+      }
+    }
+
+    function tileUrl(zoom, x, y) {
+      return TILE_URL
+        .replace("{z}", zoom)
+        .replace("{x}", x)
+        .replace("{y}", y);
+    }
+
+    function slippyProjectToScreen(point) {
+      const rect = slippyMap.root.getBoundingClientRect();
+      const width = Math.max(320, rect.width || els.map.clientWidth || 900);
+      const height = Math.max(320, rect.height || els.map.clientHeight || 700);
+      const centerPixel = latLngToWorldPixel(slippyMap.center, slippyMap.zoom);
+      const pointPixel = latLngToWorldPixel(point, slippyMap.zoom);
+      return {
+        x: width / 2 + pointPixel.x - centerPixel.x,
+        y: height / 2 + pointPixel.y - centerPixel.y
+      };
+    }
+
+    function latLngToWorldPixel(point, zoom) {
+      const sin = Math.sin(toRad(Math.max(-85.05112878, Math.min(85.05112878, point.latitude))));
+      const size = 256 * 2 ** zoom;
+      return {
+        x: ((point.longitude + 180) / 360) * size,
+        y: (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * size
+      };
+    }
+
+    function worldPixelToLatLng(pixel, zoom) {
+      const size = 256 * 2 ** zoom;
+      const longitude = pixel.x / size * 360 - 180;
+      const mercator = Math.PI - 2 * Math.PI * pixel.y / size;
+      const latitude = 180 / Math.PI * Math.atan(0.5 * (Math.exp(mercator) - Math.exp(-mercator)));
+      return {
+        latitude: Math.max(-85.05112878, Math.min(85.05112878, latitude)),
+        longitude
+      };
+    }
+
+    function renderFallbackMap() {
+      clearSvgLayer(els.fallbackRouteLayer);
+      clearSvgLayer(els.fallbackPlaceLayer);
+      clearSvgLayer(els.fallbackHeatLayer);
+      clearSvgLayer(els.fallbackCurrentLayer);
+
+      const mode = selectedMapMode();
+      const datePoints = pointsForDate(els.dateFilter.value);
+
+      if (mode === "today" || mode === "places" || mode === "cluster") {
+        drawFallbackRoute(datePoints);
+      }
+
+      if (mode === "heat") {
+        state.places.forEach(drawFallbackHeat);
+      } else {
+        const places = mode === "today"
+          ? state.places.filter((place) => new Set(datePoints.map((point) => point.place_id)).has(place.id))
+          : state.places;
+        places.forEach(drawFallbackPlace);
+      }
+
+      const latest = livePoint || state.points[state.points.length - 1];
+      if (latest) drawFallbackCurrent(latest);
+    }
+
+    function drawFallbackRoute(points) {
+      if (points.length < 2) return;
+      const path = points.map((point, index) => {
+        const projected = projectToFallback(point);
+        return `${index === 0 ? "M" : "L"} ${projected.x.toFixed(1)} ${projected.y.toFixed(1)}`;
+      }).join(" ");
+      const line = createSvg("path", {
+        d: path,
+        class: "fallback-route-line"
+      });
+      els.fallbackRouteLayer.appendChild(line);
+
+      const start = projectToFallback(points[0]);
+      const end = projectToFallback(points[points.length - 1]);
+      els.fallbackRouteLayer.appendChild(createSvg("circle", {
+        cx: start.x,
+        cy: start.y,
+        r: 8,
+        fill: "#16a34a",
+        stroke: "#ffffff",
+        "stroke-width": 3
+      }));
+      els.fallbackRouteLayer.appendChild(createSvg("circle", {
+        cx: end.x,
+        cy: end.y,
+        r: 8,
+        fill: "#dc2626",
+        stroke: "#ffffff",
+        "stroke-width": 3
+      }));
+    }
+
+    function drawFallbackPlace(place) {
+      const projected = projectToFallback(place);
+      const group = createSvg("g", { class: "fallback-marker", tabindex: 0 });
+      const radius = Math.min(18, 9 + place.visit_count);
+      group.appendChild(createSvg("circle", {
+        cx: projected.x,
+        cy: projected.y,
+        r: radius,
+        fill: place.visit_count >= 3 ? "#d97706" : "#186a5e",
+        stroke: "#ffffff",
+        "stroke-width": 3
+      }));
+      group.appendChild(createSvg("text", {
+        x: projected.x,
+        y: projected.y + 4,
+        "text-anchor": "middle",
+        fill: "#ffffff",
+        "font-size": 10,
+        "font-weight": 900
+      }, String(place.visit_count)));
+      group.addEventListener("click", () => selectPlace(place.id));
+      group.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") selectPlace(place.id);
+      });
+      els.fallbackPlaceLayer.appendChild(group);
+    }
+
+    function drawFallbackHeat(place) {
+      const projected = projectToFallback(place);
+      const radius = Math.min(52, 18 + place.visit_count * 5);
+      els.fallbackHeatLayer.appendChild(createSvg("circle", {
+        cx: projected.x,
+        cy: projected.y,
+        r: radius,
+        fill: place.visit_count >= 5 ? "#dc2626" : place.visit_count >= 3 ? "#d97706" : "#186a5e",
+        opacity: Math.min(.5, .16 + place.visit_count * .06)
+      }));
+    }
+
+    function drawFallbackCurrent(point) {
+      const projected = projectToFallback(point);
+      els.fallbackCurrentLayer.appendChild(createSvg("circle", {
+        cx: projected.x,
+        cy: projected.y,
+        r: 10,
+        fill: "#2563eb",
+        stroke: "#ffffff",
+        "stroke-width": 4
+      }));
+      els.fallbackCurrentLayer.appendChild(createSvg("circle", {
+        cx: projected.x,
+        cy: projected.y,
+        r: Math.min(34, Math.max(16, (point.accuracy || 30) / 5)),
+        fill: "#2563eb",
+        opacity: .15
+      }));
+    }
+
+    function projectToFallback(point) {
+      const lngMin = 124.8;
+      const lngMax = 131.4;
+      const latMin = 33.0;
+      const latMax = 38.9;
+      let x = ((point.longitude - lngMin) / (lngMax - lngMin)) * 420;
+      let y = ((latMax - point.latitude) / (latMax - latMin)) * 520 + 30;
+      if (point.latitude < 34.2) {
+        x += 20;
+        y += 34;
+      }
+      return {
+        x: Math.max(22, Math.min(398, x)),
+        y: Math.max(22, Math.min(538, y))
+      };
+    }
+
+    function clearSvgLayer(layer) {
+      while (layer.firstChild) layer.removeChild(layer.firstChild);
+    }
+
+    function createSvg(name, attrs, text) {
+      const node = document.createElementNS("http://www.w3.org/2000/svg", name);
+      Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, value));
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+
+    function updateCurrentMarker(point) {
+      if (mapEngine === "slippy") {
+        renderSlippyMap();
+        return;
+      }
+
+      if (fallbackActive || !mapReady) {
+        renderFallbackMap();
+        if (!mapReady || fallbackActive) return;
+      }
+
+      const latLng = [point.latitude, point.longitude];
+      if (!currentMarker) {
+        currentMarker = L.circleMarker(latLng, {
+          radius: 10,
+          color: "#ffffff",
+          weight: 3,
+          fillColor: "#2563eb",
+          fillOpacity: .98
+        }).addTo(map);
+      } else {
+        currentMarker.setLatLng(latLng);
+      }
+      currentMarker.bindPopup(`
+        <p class="popup-title">현재 위치</p>
+        <p class="popup-meta">${formatTime(point.recorded_at)} 업데이트<br>정확도 ${Math.round(point.accuracy || 0)}m</p>
+      `);
+
+      if (!accuracyCircle) {
+        accuracyCircle = L.circle(latLng, {
+          radius: point.accuracy || 30,
+          color: "#2563eb",
+          weight: 1,
+          fillColor: "#2563eb",
+          fillOpacity: .12
+        }).addTo(map);
+      } else {
+        accuracyCircle.setLatLng(latLng);
+        accuracyCircle.setRadius(point.accuracy || 30);
+      }
+    }
+
+    function renderTimeline() {
+      const points = pointsForDate(els.dateFilter.value);
+      if (!points.length) {
+        els.timelineList.innerHTML = `<div class="empty">${els.dateFilter.value}에는 기록이 없습니다.</div>`;
+        return;
+      }
+
+      const events = [];
+      points.forEach((point, index) => {
+        if (index === 0 || index === points.length - 1 || point.place_id) {
+          const place = state.places.find((item) => item.id === point.place_id);
+          events.push({ point, place, index });
+        }
+      });
+
+      els.timelineList.innerHTML = events.map(({ point, place, index }) => {
+        const title = place ? place.name : index === 0 ? "기록 시작" : "이동 지점";
+        const meta = place
+          ? `${place.address} · ${place.total_stay_minutes}분 체류`
+          : `${point.latitude.toFixed(5)}, ${point.longitude.toFixed(5)} · 정확도 ${Math.round(point.accuracy || 0)}m`;
+        return `
+          <article class="event">
+            <time>${formatTime(point.recorded_at)}</time>
+            <div>
+              <strong>${escapeHtml(title)}</strong>
+              <p>${escapeHtml(meta)}</p>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    function renderPlaces() {
+      if (!state.places.length) {
+        els.placeList.innerHTML = `<div class="empty">아직 방문 장소 후보가 없습니다. 샘플 기록을 불러오거나 5분 이상 머문 위치가 생기면 후보가 만들어집니다.</div>`;
+      } else {
+        els.placeList.innerHTML = state.places
+          .slice()
+          .sort((a, b) => b.visit_count - a.visit_count)
+          .map((place) => `
+            <article class="place-card" data-place-id="${place.id}">
+              <header>
+                <div>
+                  <h3>${escapeHtml(place.name)}</h3>
+                  <p>${escapeHtml(place.address)}</p>
+                </div>
+                <span class="badge">${place.visit_count}회</span>
+              </header>
+              <p>최근 ${formatDateTime(place.last_visited_at)} · 총 ${place.total_stay_minutes}분 체류</p>
+            </article>
+          `).join("");
+
+        document.querySelectorAll(".place-card").forEach((card) => {
+          card.addEventListener("click", () => selectPlace(card.dataset.placeId));
+        });
+      }
+
+      if (selectedPlaceId) renderPlaceDetail(selectedPlaceId);
+    }
+
+    function selectPlace(placeId) {
+      selectedPlaceId = placeId;
+      renderPlaceDetail(placeId);
+      const place = state.places.find((item) => item.id === placeId);
+      if (place && mapEngine === "slippy") {
+        slippyMap.center = { latitude: place.latitude, longitude: place.longitude };
+        slippyMap.zoom = Math.max(slippyMap.zoom, 15);
+        renderSlippyMap();
+      } else if (place && mapReady) {
+        map.setView([place.latitude, place.longitude], 16);
+      }
+      document.querySelectorAll(".tab").forEach((item) => item.classList.remove("active"));
+      document.querySelectorAll(".panel").forEach((item) => item.classList.remove("active"));
+      document.querySelector('[data-tab="placesPanel"]').classList.add("active");
+      document.getElementById("placesPanel").classList.add("active");
+    }
+
+    function renderPlaceDetail(placeId) {
+      const place = state.places.find((item) => item.id === placeId);
+      if (!place) {
+        els.placeDetail.innerHTML = "선택한 장소를 찾을 수 없습니다.";
+        return;
+      }
+
+      els.placeDetail.className = "place-card";
+      els.placeDetail.innerHTML = `
+        <div class="field">
+          <label for="detailName">장소명</label>
+          <input id="detailName" value="${escapeAttribute(place.name)}">
+        </div>
+        <div class="field">
+          <label for="detailMemo">메모</label>
+          <textarea id="detailMemo" placeholder="이 장소에 대한 메모">${escapeHtml(place.memo || "")}</textarea>
+        </div>
+        <p>${escapeHtml(place.address)}</p>
+        <p>전체 ${place.visit_count}회 방문 · 최근 ${formatDateTime(place.last_visited_at)} · 좌표 ${place.latitude.toFixed(5)}, ${place.longitude.toFixed(5)}</p>
+        <div class="control-grid" style="margin-top:12px">
+          <button id="savePlaceBtn" class="btn">저장</button>
+          <button id="deletePlaceBtn" class="btn danger">삭제</button>
+        </div>
+      `;
+
+      document.getElementById("savePlaceBtn").addEventListener("click", () => {
+        place.name = document.getElementById("detailName").value.trim() || place.name;
+        place.memo = document.getElementById("detailMemo").value.trim();
+        place.updated_at = new Date().toISOString();
+        saveState();
+        renderAll();
+        toast("장소 정보를 저장했습니다.");
+      });
+
+      document.getElementById("deletePlaceBtn").addEventListener("click", () => {
+        if (!confirm("이 장소 후보를 삭제할까요? 위치 포인트는 유지됩니다.")) return;
+        state.places = state.places.filter((item) => item.id !== place.id);
+        state.points.forEach((point) => {
+          if (point.place_id === place.id) delete point.place_id;
+        });
+        selectedPlaceId = null;
+        saveState();
+        els.placeDetail.className = "detail-empty";
+        els.placeDetail.textContent = "지도 마커나 장소 카드를 선택하면 상세 정보가 표시됩니다.";
+        renderAll();
+      });
+    }
+
+    function setMapMode(mode) {
+      const input = document.querySelector(`[name='mapMode'][value='${mode}']`);
+      if (input) input.checked = true;
+      [els.todayMapBtn, els.placesMapBtn, els.heatMapBtn].forEach((btn) => btn.classList.remove("active"));
+      if (mode === "today") els.todayMapBtn.classList.add("active");
+      if (mode === "places" || mode === "cluster") els.placesMapBtn.classList.add("active");
+      if (mode === "heat") els.heatMapBtn.classList.add("active");
+      els.mapTitle.textContent = mode === "heat" ? "자주 간 지역 히트맵" : mode === "cluster" ? "방문 장소 클러스터" : mode === "places" ? "전체 방문 장소" : "오늘 이동 경로";
+      renderMap();
+    }
+
+    function selectedMapMode() {
+      const checked = document.querySelector("[name='mapMode']:checked");
+      return checked ? checked.value : "today";
+    }
+
+    function detectPlaces() {
+      const candidates = [];
+      const points = state.points.filter((point) => (point.accuracy || 0) <= 120 || point.source === "demo");
+      let group = [];
+
+      points.forEach((point) => {
+        if (!group.length) {
+          group.push(point);
+          return;
+        }
+        const center = averagePoint(group);
+        if (distanceBetween(center, point) <= 50) {
+          group.push(point);
+        } else {
+          candidates.push(group);
+          group = [point];
+        }
+      });
+      if (group.length) candidates.push(group);
+
+      candidates.forEach((items) => {
+        const first = items[0];
+        const last = items[items.length - 1];
+        const stayMinutes = Math.round((new Date(last.recorded_at) - new Date(first.recorded_at)) / 60000);
+        if (stayMinutes < 5 || items.length < 2) return;
+        const center = averagePoint(items);
+        let place = state.places.find((item) => distanceBetween(item, center) <= 55);
+        if (!place) {
+          place = {
+            id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+            user_id: "local-user",
+            name: nearestPlaceName(center),
+            address: estimatedAddress(center),
+            latitude: center.latitude,
+            longitude: center.longitude,
+            first_visited_at: first.recorded_at,
+            last_visited_at: last.recorded_at,
+            visit_count: 0,
+            total_stay_minutes: 0,
+            memo: "",
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString()
+          };
+          state.places.push(place);
+        }
+        place.last_visited_at = last.recorded_at;
+        place.visit_count = Math.max(place.visit_count, countVisitsForPlace(place.id) + 1);
+        place.total_stay_minutes = Math.max(place.total_stay_minutes, stayMinutes);
+        items.forEach((point) => {
+          point.place_id = place.id;
+        });
+      });
+    }
+
+    function countVisitsForPlace(placeId) {
+      return state.points.filter((point) => point.place_id === placeId).length ? 1 : 0;
+    }
+
+    function seedDemoData() {
+      const baseDate = els.dateFilter.value || today;
+      const route = [
+        ["08:18", 37.56645, 126.97785, "서울시청"],
+        ["08:24", 37.56762, 126.98209, "청계천"],
+        ["08:31", 37.57012, 126.98363, "종각"],
+        ["08:43", 37.57098, 126.98816, "익선동"],
+        ["09:01", 37.57403, 126.98970, "창덕궁"],
+        ["09:09", 37.57405, 126.98969, "창덕궁"],
+        ["09:16", 37.57407, 126.98970, "창덕궁"],
+        ["09:26", 37.57404, 126.98971, "창덕궁"],
+        ["10:08", 37.57962, 126.97705, "경복궁"],
+        ["10:18", 37.57963, 126.97706, "경복궁"],
+        ["10:29", 37.57961, 126.97704, "경복궁"],
+        ["11:02", 37.58262, 126.98369, "북촌"],
+        ["11:24", 37.58265, 126.98370, "북촌"],
+        ["12:03", 37.57066, 126.99224, "광장시장"],
+        ["12:15", 37.57067, 126.99225, "광장시장"],
+        ["12:31", 37.57068, 126.99224, "광장시장"],
+        ["13:07", 37.56374, 126.98287, "명동"],
+        ["13:15", 37.56372, 126.98288, "명동"],
+        ["13:29", 37.56374, 126.98286, "명동"],
+        ["14:02", 37.55117, 126.98823, "남산"]
+      ];
+
+      state.points = state.points.filter((point) => point.source !== "demo" || !point.recorded_at.startsWith(baseDate));
+      const demoPoints = route.map(([time, latitude, longitude]) => ({
+        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+        user_id: "local-user",
+        latitude,
+        longitude,
+        accuracy: 18,
+        altitude: null,
+        speed: null,
+        heading: null,
+        recorded_at: `${baseDate}T${time}:00+09:00`,
+        source: "demo",
+        created_at: new Date().toISOString()
+      }));
+
+      state.points.push(...demoPoints);
+      const known = new Map(route.map((item) => [`${item[1]},${item[2]}`, item[3]]));
+      detectPlaces();
+      state.places.forEach((place) => {
+        const matched = [...known.entries()].find(([key]) => {
+          const [lat, lng] = key.split(",").map(Number);
+          return distanceBetween(place, { latitude: lat, longitude: lng }) <= 80;
+        });
+        if (matched) place.name = matched[1];
+      });
+      saveState();
+      renderAll();
+      fitToData();
+      toast("서울 샘플 이동 기록을 불러왔습니다.");
+    }
+
+    function fitToData() {
+      const points = selectedMapMode() === "places" || selectedMapMode() === "cluster" || selectedMapMode() === "heat"
+        ? state.places
+        : pointsForDate(els.dateFilter.value);
+
+      if (mapEngine === "slippy") {
+        fitSlippyToData(points);
+        return;
+      }
+
+      if (fallbackActive || !mapReady) {
+        fitFallbackToData(points);
+        return;
+      }
+
+      if (!points.length) {
+        map.setView(DEFAULT_CENTER, 7);
+        return;
+      }
+      const bounds = L.latLngBounds(points.map((point) => [point.latitude, point.longitude]));
+      map.fitBounds(bounds.pad(.24), { maxZoom: 16 });
+    }
+
+    function exportData() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `gps-korea-map-${today}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast("JSON 파일로 내보냈습니다.");
+    }
+
+    function deleteAllData() {
+      if (!confirm("모든 위치 기록과 장소 데이터를 삭제할까요?")) return;
+      stopRecording();
+      state.points = [];
+      state.places = [];
+      selectedPlaceId = null;
+      saveState();
+      livePoint = null;
+      if (currentMarker && mapReady && map) {
+        map.removeLayer(currentMarker);
+        currentMarker = null;
+      }
+      if (accuracyCircle && mapReady && map) {
+        map.removeLayer(accuracyCircle);
+        accuracyCircle = null;
+      }
+      els.placeDetail.className = "detail-empty";
+      els.placeDetail.textContent = "지도 마커나 장소 카드를 선택하면 상세 정보가 표시됩니다.";
+      renderAll();
+      toast("모든 위치 데이터를 삭제했습니다.");
+    }
+
+    function setRecordingUi(mode) {
+      els.recordStatus.classList.toggle("idle", mode !== "recording");
+      els.recordStatus.innerHTML = `<span class="pulse"></span>${mode === "recording" ? "기록 중" : mode === "paused" ? "일시정지" : "대기"}`;
+      els.startBtn.disabled = mode === "recording";
+      els.pauseBtn.disabled = mode !== "recording";
+      els.stopBtn.disabled = mode === "idle";
+    }
+
+    function zoomMap(direction) {
+      if (mapEngine === "slippy") {
+        zoomSlippy(direction);
+        return;
+      }
+
+      if (fallbackActive || !mapReady) {
+        zoomFallback(direction > 0 ? 1.2 : .84);
+        return;
+      }
+      direction > 0 ? map.zoomIn() : map.zoomOut();
+    }
+
+    function zoomSlippy(direction) {
+      const nextZoom = Math.max(slippyMap.minZoom, Math.min(slippyMap.maxZoom, slippyMap.zoom + direction));
+      if (nextZoom === slippyMap.zoom) return;
+      slippyMap.zoom = nextZoom;
+      renderSlippyMap();
+    }
+
+    function fitSlippyToData(points) {
+      if (!points.length) {
+        slippyMap.center = { latitude: DEFAULT_CENTER[0], longitude: DEFAULT_CENTER[1] };
+        slippyMap.zoom = 7;
+        renderSlippyMap();
+        return;
+      }
+
+      const minLat = Math.min(...points.map((point) => point.latitude));
+      const maxLat = Math.max(...points.map((point) => point.latitude));
+      const minLng = Math.min(...points.map((point) => point.longitude));
+      const maxLng = Math.max(...points.map((point) => point.longitude));
+      slippyMap.center = {
+        latitude: (minLat + maxLat) / 2,
+        longitude: (minLng + maxLng) / 2
+      };
+
+      const rect = slippyMap.root.getBoundingClientRect();
+      const width = Math.max(320, rect.width || els.map.clientWidth || 900);
+      const height = Math.max(320, rect.height || els.map.clientHeight || 700);
+      for (let zoom = slippyMap.maxZoom; zoom >= slippyMap.minZoom; zoom -= 1) {
+        const nw = latLngToWorldPixel({ latitude: maxLat, longitude: minLng }, zoom);
+        const se = latLngToWorldPixel({ latitude: minLat, longitude: maxLng }, zoom);
+        if (Math.abs(se.x - nw.x) <= width * .72 && Math.abs(se.y - nw.y) <= height * .72) {
+          slippyMap.zoom = Math.min(16, zoom);
+          renderSlippyMap();
+          return;
+        }
+      }
+      slippyMap.zoom = 7;
+      renderSlippyMap();
+    }
+
+    function activateFallback(message) {
+      fallbackActive = true;
+      els.fallbackMap.classList.add("active");
+      els.mapSubtitle.textContent = message;
+      renderFallbackMap();
+    }
+
+    function hideFallback() {
+      fallbackActive = false;
+      els.fallbackMap.classList.remove("active");
+    }
+
+    function zoomFallback(factor) {
+      fallbackView.scale = Math.max(.7, Math.min(4.2, fallbackView.scale * factor));
+      applyFallbackTransform();
+    }
+
+    function fitFallbackToData(points) {
+      if (!points.length) {
+        fallbackView.scale = 1;
+        fallbackView.panX = 0;
+        fallbackView.panY = 0;
+        applyFallbackTransform();
+        return;
+      }
+
+      const projected = points.map(projectToFallback);
+      const minX = Math.min(...projected.map((point) => point.x));
+      const maxX = Math.max(...projected.map((point) => point.x));
+      const minY = Math.min(...projected.map((point) => point.y));
+      const maxY = Math.max(...projected.map((point) => point.y));
+      const width = Math.max(24, maxX - minX);
+      const height = Math.max(24, maxY - minY);
+      fallbackView.scale = Math.max(1, Math.min(3.4, Math.min(260 / width, 340 / height)));
+      fallbackView.panX = (210 - (minX + maxX) / 2) * fallbackView.scale;
+      fallbackView.panY = (280 - (minY + maxY) / 2) * fallbackView.scale;
+      applyFallbackTransform();
+    }
+
+    function applyFallbackTransform() {
+      els.fallbackStage.style.transform = `translate(${fallbackView.panX}px, ${fallbackView.panY}px) scale(${fallbackView.scale})`;
+    }
+
+    function pointsForDate(date) {
+      return state.points
+        .filter((point) => point.recorded_at.slice(0, 10) === date)
+        .sort((a, b) => new Date(a.recorded_at) - new Date(b.recorded_at));
+    }
+
+    function calculateDistance(points) {
+      let total = 0;
+      for (let index = 1; index < points.length; index += 1) {
+        total += distanceBetween(points[index - 1], points[index]);
+      }
+      return total;
+    }
+
+    function distanceBetween(a, b) {
+      const earth = 6371000;
+      const lat1 = toRad(a.latitude);
+      const lat2 = toRad(b.latitude);
+      const diffLat = toRad(b.latitude - a.latitude);
+      const diffLng = toRad(b.longitude - a.longitude);
+      const sinLat = Math.sin(diffLat / 2);
+      const sinLng = Math.sin(diffLng / 2);
+      const h = sinLat * sinLat + Math.cos(lat1) * Math.cos(lat2) * sinLng * sinLng;
+      return earth * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+    }
+
+    function toRad(degrees) {
+      return degrees * Math.PI / 180;
+    }
+
+    function averagePoint(points) {
+      const sum = points.reduce((acc, point) => {
+        acc.latitude += point.latitude;
+        acc.longitude += point.longitude;
+        return acc;
+      }, { latitude: 0, longitude: 0 });
+      return {
+        latitude: sum.latitude / points.length,
+        longitude: sum.longitude / points.length
+      };
+    }
+
+    function nearestPlaceName(point) {
+      const known = [
+        ["서울시청", 37.56645, 126.97785],
+        ["창덕궁", 37.57404, 126.98970],
+        ["경복궁", 37.57962, 126.97705],
+        ["북촌", 37.58262, 126.98369],
+        ["광장시장", 37.57066, 126.99224],
+        ["명동", 37.56374, 126.98287],
+        ["남산", 37.55117, 126.98823],
+        ["부산역", 35.11514, 129.04155],
+        ["대전역", 36.33255, 127.43483],
+        ["제주공항", 33.51131, 126.49273]
+      ];
+      const nearest = known
+        .map(([name, latitude, longitude]) => ({ name, distance: distanceBetween(point, { latitude, longitude }) }))
+        .sort((a, b) => a.distance - b.distance)[0];
+      return nearest && nearest.distance <= 150 ? nearest.name : "새 방문 장소";
+    }
+
+    function estimatedAddress(point) {
+      if (point.latitude > 37.4 && point.latitude < 37.7 && point.longitude > 126.7 && point.longitude < 127.2) return "서울특별시 일대";
+      if (point.latitude > 35 && point.latitude < 35.4 && point.longitude > 128.8 && point.longitude < 129.3) return "부산광역시 일대";
+      if (point.latitude > 36.1 && point.latitude < 36.6 && point.longitude > 127.2 && point.longitude < 127.6) return "대전광역시 일대";
+      if (point.latitude > 33.1 && point.latitude < 33.7 && point.longitude > 126.1 && point.longitude < 126.9) return "제주특별자치도 일대";
+      return "대한민국 위치 후보";
+    }
+
+    function formatTime(value) {
+      return new Intl.DateTimeFormat("ko-KR", {
+        hour: "2-digit",
+        minute: "2-digit"
+      }).format(new Date(value));
+    }
+
+    function formatDateTime(value) {
+      return new Intl.DateTimeFormat("ko-KR", {
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit"
+      }).format(new Date(value));
+    }
+
+    function toast(message) {
+      els.toast.textContent = message;
+      clearTimeout(toast.timer);
+      toast.timer = setTimeout(() => {
+        els.toast.textContent = "MVP는 모바일 웹이 열려 있는 동안의 GPS 기록을 목표로 합니다.";
+      }, 5200);
+    }
+
+    function showLocationMessage(message) {
+      lastLocationMessage = message;
+      els.mapSubtitle.textContent = message;
+      toast(message);
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function escapeAttribute(value) {
+      return escapeHtml(value).replaceAll("\n", " ");
+    }
+  </script>
+</body>
+</html>
